@@ -2,59 +2,45 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProvaDto } from './dto/create-prova.dto';
 import { UpdateProvaDto } from './dto/update-prova.dto';
 import { Prova } from './entities/prova.entity'
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class ProvasService {
-  public provas: Prova[] = []; // BD temporaria!!!!
-  private contadorID = 1
+  constructor(
+    @InjectRepository(Prova)
+    private provaRepository: Repository<Prova>, // Injeção do Repositório
+  ) {}
 
-  create(createProvaDto: CreateProvaDto) {
-
-    const novaProva: Prova = {
-
-      id: this.contadorID++,
-      ...createProvaDto,
-      createdAt: new Date(),
-
-    };
-  
-    this.provas.push(novaProva);
-    return novaProva;
-
+  // 1. Criar
+  async create(data: CreateProvaDto): Promise<Prova> {
+    const novaProva = this.provaRepository.create(data);
+    return this.provaRepository.save(novaProva);
   }
 
-  findAll() {
-    return this.provas;
+  // 2. Listar
+  findAll(): Promise<Prova[]> {
+    return this.provaRepository.find();
   }
 
-  findOne(id: number) {
+  // 3. BUSCAR UM PELO ID (O método que faltava!)
+  findOne(id: number): Promise<Prova | null> {
+    // TypeORM usa findOneBy para buscar por colunas
+    return this.provaRepository.findOneBy({ id }); 
+  }
+
+  // 3. Atualizar
+  async update(id: number, updateData: UpdateProvaDto): Promise<Prova> {
+    const prova = await this.provaRepository.findOneBy({ id });
+    if (!prova) throw new NotFoundException(`ID ${id} não encontrada`);
     
-    const prova = this.provas.find( p => p.id === id);
-
-    if (!prova) throw new NotFoundException(`Prova com ID ${id} não encontrada`);
-
-    return prova;
+    // Mescla os dados e salva
+    const provaAtualizada = this.provaRepository.merge(prova, updateData);
+    return this.provaRepository.save(provaAtualizada);
   }
 
-  update(id: number, updateProvaDto: UpdateProvaDto) {
-
-    const prova = this.findOne(id)
-    const index = this.provas.indexOf(prova)
-
-    this.provas[index] = {...prova, ...updateProvaDto};
-
-    return this.provas[index];
-    
-  }
-
-  remove(id: number) {
-
-    const index = this.provas.findIndex(e => e.id === id);
-
-    if (index === -1) throw new NotFoundException(`Prova com ID ${id} não encontrada`);
-    
-    const deleted = this.provas.splice(index, 1);
-    return deleted[0];
-   
+  // 4. Deletar
+  async remove(id: number): Promise<void> {
+    await this.provaRepository.delete(id);
   }
 }

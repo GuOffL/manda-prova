@@ -1,17 +1,16 @@
 import { Module } from '@nestjs/common';
-import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { SqliteDriver } from '@mikro-orm/sqlite';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProvasModule } from './provas/provas.module'; // Seu módulo
+import { Prova } from './provas/entities/prova.entity'; // Importe a Entidade
 
 @Module({
   imports: [
-    MikroOrmModule.forRoot({
-      driver: SqliteDriver, // Usa o driver SQLite
-      dbName: 'manda_prova.sqlite', // Nome do arquivo do banco de dados
-      entities: ['./dist/**/*.entity.js'], // Onde suas entidades compiladas estarão
-      entitiesTs: ['./src/**/*.entity.ts'], // Onde suas entidades TS estão
-      debug: true, // Opcional: Mostra as queries no console
-      allowGlobalContext: true, // Necessário para evitar o RequestContext (mais simples para iniciar)
+    // Configuração RÁPIDA do Banco SQLite:
+    TypeOrmModule.forRoot({
+      type: 'sqlite',
+      database: 'manda-prova.db', // O nome do arquivo que será criado
+      entities: [Prova], // Lista de entidades (tabelas) que o TypeORM deve gerenciar
+      synchronize: true, // <--- O PULO DO GATO: Cria/Atualiza as tabelas na inicialização
     }),
     ProvasModule,
   ],
