@@ -269,7 +269,7 @@ function App() {
            /* ... (Seu código de salvas que já estava pronto) ... */
            <>
             <header className="header">
-              <h1 className="page-title">Salvas</h1>
+              <h1 className="page-title">Minhas Provas</h1>
               <div style={{fontSize: '2rem', cursor:'pointer'}}>👤</div>
             </header>
             <div className="content-body">
