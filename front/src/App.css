@@ -285,3 +285,18 @@ body {
 /* Animações */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn { from { transform: scale(0.8); } to { transform: scale(1); } }
+
+.input-error {
+  border: 2px solid #E53E3E !important; /* Vermelho forte */
+  background-color: #FFF5F5; /* Fundo levemente avermelhado */
+  animation: shake 0.3s ease-in-out;
+}
+
+/* Animação de tremer */
+@keyframes shake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-5px); }
+  100% { transform: translateX(0); }
+}
