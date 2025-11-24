@@ -4,6 +4,7 @@ import './App.css';
 function App() {
   const [telaAtual, setTelaAtual] = useState('adicionar'); // Começa na tela de adicionar
   const [provas, setProvas] = useState([]); // Lista de provas
+  const [file, setFile] = useState(null);
   
   // Estado do formulário
   const [form, setForm] = useState({
@@ -29,20 +30,44 @@ function App() {
   // --- 2. ENVIAR PROVA (POST) ---
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!file) {
+      alert("Selecione um arquivo para enviar!");
+      return;
+    }
+
+    // 1. Cria o objeto FormData
+    const formData = new FormData();
+    
+    // 2. Adiciona o arquivo com o nome esperado pelo Controller ('provaFile')
+    formData.append('provaFile', file); 
+    
+    // 3. Adiciona os campos de texto do DTO
+    formData.append('titulo', form.titulo);
+    formData.append('curso', form.curso);
+    formData.append('disciplina', form.disciplina);
+    formData.append('semestre', form.semestre);
+    formData.append('professor', form.professor);
+    
+    // NOTA: O campo 'filePath' não é enviado pelo front; o back o adiciona.
+
     try {
       await fetch('http://localhost:3000/provas', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, filePath: "demo.pdf" })
+        // NÃO defina 'Content-Type'; o navegador fará isso automaticamente para FormData
+        body: formData, 
       });
+      
       alert("✅ Prova salva com sucesso!");
+      // Limpar estados
       setForm({ titulo: '', curso: '', disciplina: '', semestre: '', professor: '' });
-      setTelaAtual('salvas'); // Vai para a lista automaticamente
+      setFile(null);
+      carregarProvas(); 
+
     } catch (error) {
       alert("Erro ao salvar.");
     }
   };
-
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   return (
@@ -101,7 +126,23 @@ function App() {
 
               {/* Upload e Botões lado a lado */}
               <div className="upload-section">
-                <div className="upload-area">📎</div>
+                {/* Use um label para o input file */}
+                <label htmlFor="file-upload" className="upload-area">
+                    {/* Ícone de Clipe e mensagem (opcional) */}
+                    {file ? 
+                      <p style={{color: 'white'}}>Arquivo selecionado: {file.name}</p> :
+                      <p style={{color: 'white', fontSize: '2rem'}}>📎</p> 
+                    }
+                </label>
+                
+                {/* Input de Arquivo real e escondido */}
+                <input 
+                  type="file"
+                  id="file-upload"
+                  style={{ display: 'none' }} // Esconde o input feio do navegador
+                  onChange={(e) => setFile(e.target.files[0])} // Salva o arquivo no estado
+                  required
+                />
                 <div className="actions">
                   <button type="submit" className="btn btn-enviar">➤ Enviar</button>
                   <button type="button" className="btn btn-cancelar">✕ Cancelar</button>
