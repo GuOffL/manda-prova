@@ -22,6 +22,7 @@ function App() {
   const [provas, setProvas] = useState([]);
   const [file, setFile] = useState(null);
   const [provaEditandoId, setProvaEditandoId] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   
   // Estado da Notificação
   const [toastMessage, setToastMessage] = useState(null);
@@ -110,19 +111,25 @@ function App() {
   };
 
   // --- DELETAR (DELETE) ---
-  const handleDelete = async () => {
-    if (confirm("Tem certeza que deseja deletar esta prova?")) {
-      try {
-        await fetch(`http://localhost:3000/provas/${provaEditandoId}`, {
-          method: 'DELETE'
-        });
-        
-        showToast("Deletado com Sucesso!"); // <--- Chama o Pop-up
-        
-        setTelaAtual('salvas');
-      } catch (error) {
-        showToast("Erro ao deletar.");
-      }
+  // 1. Chamado quando clica no botão "Deletar Prova" na tela
+  const handleDeleteClick = () => {
+    setShowDeleteModal(true); // Apenas abre o pop-up customizado
+  };
+
+  // 2. Chamado quando clica em "Sim, deletar" DENTRO do pop-up
+  const executeDelete = async () => {
+    try {
+      await fetch(`http://localhost:3000/provas/${provaEditandoId}`, {
+        method: 'DELETE'
+      });
+      
+      setShowDeleteModal(false); // Fecha o modal
+      showToast("Deletado com Sucesso!"); // Mostra o balão verde
+      setTelaAtual('salvas'); // Volta para a lista
+      
+    } catch (error) {
+      setShowDeleteModal(false);
+      showToast("Erro ao deletar.");
     }
   };
 
@@ -226,7 +233,7 @@ function App() {
                       <div className="actions">
                         <button type="submit" className="btn btn-enviar">➤ Salvar</button>
                         <button type="button" className="btn btn-cancelar" onClick={() => setTelaAtual('salvas')}>✕ Cancelar</button>
-                        <button type="button" className="btn btn-deletar-vermelho" onClick={handleDelete}>🗑 Deletar</button>
+                        <button type="button" className="btn btn-deletar-vermelho" onClick={handleDeleteClick}>🗑 Deletar</button>
                       </div>
                   </div>
                 </form>
@@ -268,6 +275,39 @@ function App() {
             </div>
           </>
         )}
+
+        {/* --- MODAL CUSTOMIZADO DE DELEÇÃO --- */}
+      {showDeleteModal && (
+        <div className="modal-overlay" onClick={() => setShowDeleteModal(false)}>
+          {/* stopPropagation impede que clicar na caixa feche o modal */}
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            
+            {/* Ícone de Alerta (Opcional) */}
+            <div style={{fontSize: '3rem', marginBottom: '10px'}}>⚠️</div>
+            
+            <h3 className="modal-title">Excluir prova?</h3>
+            <p className="modal-text">
+              Tem certeza que deseja deletar esta prova permanentemente? Essa ação não pode ser desfeita.
+            </p>
+            
+            <div className="modal-actions">
+              <button 
+                className="btn-modal-cancel" 
+                onClick={() => setShowDeleteModal(false)}
+              >
+                Cancelar
+              </button>
+              
+              <button 
+                className="btn-modal-confirm" 
+                onClick={executeDelete}
+              >
+                Sim, deletar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       </main>
     </>
