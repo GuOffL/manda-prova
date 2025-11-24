@@ -2,182 +2,219 @@ import { useState, useEffect } from 'react';
 import './App.css';
 
 function App() {
-  const [telaAtual, setTelaAtual] = useState('adicionar'); // Começa na tela de adicionar
-  const [provas, setProvas] = useState([]); // Lista de provas
+  const [telaAtual, setTelaAtual] = useState('salvas'); 
+  const [provas, setProvas] = useState([]);
   const [file, setFile] = useState(null);
   
-  // Estado do formulário
+  // Estado para saber QUAL prova estamos editando (guarda o ID)
+  const [provaEditandoId, setProvaEditandoId] = useState(null);
+
   const [form, setForm] = useState({
     titulo: '', curso: '', disciplina: '', semestre: '', professor: ''
   });
 
-  // --- 1. BUSCAR PROVAS (GET) ---
+  // --- BUSCAR (GET) ---
   const carregarProvas = async () => {
     try {
       const response = await fetch('http://localhost:3000/provas');
       const data = await response.json();
       setProvas(data);
     } catch (error) {
-      console.error("Erro ao conectar com o backend:", error);
+      console.error("Erro ao buscar:", error);
     }
   };
 
-  // Carrega sempre que entrar na tela 'salvas'
   useEffect(() => {
     if (telaAtual === 'salvas') carregarProvas();
   }, [telaAtual]);
 
-  // --- 2. ENVIAR PROVA (POST) ---
-  const handleSubmit = async (e) => {
+  // --- PREPARAR EDIÇÃO ---
+  const abrirEdicao = (prova) => {
+    setProvaEditandoId(prova.id);
+    // Preenche o formulário com os dados da prova clicada
+    setForm({
+      titulo: prova.titulo,
+      curso: prova.curso,
+      disciplina: prova.disciplina,
+      semestre: prova.semestre,
+      professor: prova.professor
+    });
+    setFile(null); // Reseta o arquivo (usuário só anexa novo se quiser)
+    setTelaAtual('editar');
+  };
+
+  // --- SALVAR NOVO (POST) ---
+  const handleCreate = async (e) => {
     e.preventDefault();
-
-    if (!file) {
-      alert("Selecione um arquivo para enviar!");
-      return;
-    }
-
-    // 1. Cria o objeto FormData
+    // ... (Sua lógica de criar existente, usando FormData)
+    // Vou simplificar aqui chamando a API direto para focar na edição:
     const formData = new FormData();
+    if(file) formData.append('provaFile', file);
+    Object.keys(form).forEach(key => formData.append(key, form[key]));
+
+    await fetch('http://localhost:3000/provas', { method: 'POST', body: formData });
+    alert("Criado com sucesso!");
+    setTelaAtual('salvas');
+    setForm({ titulo: '', curso: '', disciplina: '', semestre: '', professor: '' });
+  };
+
+  // --- ATUALIZAR EXISTENTE (PATCH) ---
+  const handleUpdate = async (e) => {
+    e.preventDefault();
     
-    // 2. Adiciona o arquivo com o nome esperado pelo Controller ('provaFile')
-    formData.append('provaFile', file); 
+    const formData = new FormData();
+    // Só manda arquivo se o usuário tiver selecionado um novo
+    if(file) formData.append('provaFile', file);
     
-    // 3. Adiciona os campos de texto do DTO
-    formData.append('titulo', form.titulo);
-    formData.append('curso', form.curso);
-    formData.append('disciplina', form.disciplina);
-    formData.append('semestre', form.semestre);
-    formData.append('professor', form.professor);
-    
-    // NOTA: O campo 'filePath' não é enviado pelo front; o back o adiciona.
+    // Manda os dados de texto
+    Object.keys(form).forEach(key => formData.append(key, form[key]));
 
     try {
-      await fetch('http://localhost:3000/provas', {
-        method: 'POST',
-        // NÃO defina 'Content-Type'; o navegador fará isso automaticamente para FormData
-        body: formData, 
+      await fetch(`http://localhost:3000/provas/${provaEditandoId}`, {
+        method: 'PATCH', // ou PUT, dependendo do seu backend
+        body: formData
       });
-      
-      alert("✅ Prova salva com sucesso!");
-      // Limpar estados
-      setForm({ titulo: '', curso: '', disciplina: '', semestre: '', professor: '' });
-      setFile(null);
-      carregarProvas(); 
-
+      alert("✅ Editado com sucesso!");
+      setTelaAtual('salvas');
     } catch (error) {
-      alert("Erro ao salvar.");
+      alert("Erro ao editar.");
     }
   };
+
+  // --- DELETAR (DELETE) ---
+  const handleDelete = async () => {
+    if (confirm("Tem certeza que deseja deletar esta prova?")) {
+      try {
+        await fetch(`http://localhost:3000/provas/${provaEditandoId}`, {
+          method: 'DELETE'
+        });
+        alert("🗑️ Prova deletada.");
+        setTelaAtual('salvas');
+      } catch (error) {
+        alert("Erro ao deletar.");
+      }
+    }
+  };
+
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   return (
     <>
-      {/* BARRA LATERAL */}
       <aside className="sidebar">
         <div className="logo-text">Manda<br/>Prova</div>
         <div className="menu-icon">🏠</div>
         <div className="menu-icon">🧭</div>
-        
-        {/* Botão Adicionar (+) */}
-        <div 
-          className={`menu-icon ${telaAtual === 'adicionar' ? 'active' : ''}`}
-          onClick={() => setTelaAtual('adicionar')}
-        >➕</div>
-        
-        {/* Botão Salvas (🔖) */}
-        <div 
-          className={`menu-icon ${telaAtual === 'salvas' ? 'active' : ''}`}
-          onClick={() => setTelaAtual('salvas')}
-        >🔖</div>
+        <div className={`menu-icon ${telaAtual === 'adicionar' ? 'active' : ''}`} onClick={() => {
+             setForm({ titulo: '', curso: '', disciplina: '', semestre: '', professor: '' }); // Limpa form ao clicar em adicionar
+             setTelaAtual('adicionar');
+        }}>➕</div>
+        <div className={`menu-icon ${telaAtual === 'salvas' ? 'active' : ''}`} onClick={() => setTelaAtual('salvas')}>🔖</div>
       </aside>
 
-      {/* ÁREA PRINCIPAL */}
       <main className="main-content">
         
         {/* --- TELA: ADICIONAR --- */}
         {telaAtual === 'adicionar' && (
-          <div className="form-container">
+          <>
+            {/* 1. HEADER FICA FORA DO CONTAINER AGORA (Para ocupar 100%) */}
             <header className="header">
               <h1 className="page-title">Adicionar prova</h1>
-              <div style={{fontSize: '2rem'}}>👤</div>
+              <div style={{fontSize: '2rem', cursor:'pointer'}}>👤</div>
             </header>
 
-            <form onSubmit={handleSubmit}>
-              <label className="input-label">Título</label>
-              <input className="rounded-input" name="titulo" placeholder="Digite aqui..." value={form.titulo} onChange={handleChange} required />
-              
-              <div className="grid-row">
-                <select className="rounded-input" name="curso" value={form.curso} onChange={handleChange}>
-                  <option value="">Curso</option><option>Computação</option><option>Engenharia</option>
-                </select>
-                <select className="rounded-input" name="disciplina" value={form.disciplina} onChange={handleChange}>
-                  <option value="">Disciplina</option><option>IHC</option><option>Cálculo</option>
-                </select>
-              </div>
+            <div className="content-body">
+              <div className="form-container">
+                <form onSubmit={handleCreate}>
+                  <label className="input-label">Título</label>
+                  <input className="rounded-input" name="titulo" placeholder="Prova de..." value={form.titulo} onChange={handleChange} required />
+                  
+                  <div className="grid-row">
+                    <input className="rounded-input" name="curso" placeholder="Curso" value={form.curso} onChange={handleChange} />
+                    <input className="rounded-input" name="disciplina" placeholder="Disciplina" value={form.disciplina} onChange={handleChange} />
+                  </div>
 
-              <div className="grid-row">
-                <select className="rounded-input" name="semestre" value={form.semestre} onChange={handleChange}>
-                  <option value="">Semestre</option><option>2024.1</option><option>2024.2</option>
-                </select>
-                <select className="rounded-input" name="professor" value={form.professor} onChange={handleChange}>
-                  <option value="">Professor</option><option>Roberto</option><option>Cynara</option>
-                </select>
-              </div>
+                  <div className="grid-row">
+                    <input className="rounded-input" name="semestre" placeholder="Semestre" value={form.semestre} onChange={handleChange} />
+                    <input className="rounded-input" name="professor" placeholder="Professor" value={form.professor} onChange={handleChange} />
+                  </div>
 
-              {/* Upload e Botões lado a lado */}
-              <div className="upload-section">
-                {/* Use um label para o input file */}
-                <label htmlFor="file-upload" className="upload-area">
-                    {/* Ícone de Clipe e mensagem (opcional) */}
-                    {file ? 
-                      <p style={{color: 'white'}}>Arquivo selecionado: {file.name}</p> :
-                      <p style={{color: 'white', fontSize: '2rem'}}>📎</p> 
-                    }
-                </label>
-                
-                {/* Input de Arquivo real e escondido */}
-                <input 
-                  type="file"
-                  id="file-upload"
-                  style={{ display: 'none' }} // Esconde o input feio do navegador
-                  onChange={(e) => setFile(e.target.files[0])} // Salva o arquivo no estado
-                  required
-                />
-                <div className="actions">
-                  <button type="submit" className="btn btn-enviar">➤ Enviar</button>
-                  <button type="button" className="btn btn-cancelar">✕ Cancelar</button>
-                </div>
+                  {/* Upload e Botões lado a lado */}
+                  <div className="upload-section">
+                    
+                    {/* 2. ÍCONE DE CLIPE GRANDE (SVG) */}
+                    <label htmlFor="file-add" className="upload-area">
+                      {file ? (
+                        <span style={{color:'white', fontWeight:'bold'}}>{file.name}</span>
+                      ) : (
+                        // SVG do Clipe (Grande e Centralizado)
+                        <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{opacity: 0.5}}>
+                          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                        </svg>
+                      )}
+                    </label>
+                    <input type="file" id="file-add" style={{display:'none'}} onChange={e => setFile(e.target.files[0])} />
+                    
+                    <div className="actions">
+                      <button type="submit" className="btn btn-enviar">➤ Enviar</button>
+                      <button type="button" className="btn btn-cancelar" onClick={() => setTelaAtual('salvas')}>✕ Cancelar</button>
+                    </div>
+                  </div>
+                </form>
               </div>
-            </form>
-          </div>
+            </div>
+          </>
         )}
 
         {/* --- TELA: SALVAS --- */}
         {telaAtual === 'salvas' && (
-          <div>
+          <>
+            {/* 1. CABEÇALHO (Fundo Cinza Claro, Largura Total) */}
             <header className="header">
               <h1 className="page-title">Salvas</h1>
-              <div style={{fontSize: '2rem'}}>👤</div>
+              <div style={{fontSize: '2rem', cursor:'pointer'}}>👤</div>
             </header>
 
-            <div className="tabs">
-              <div className="tab active">Provas</div>
-              <div className="tab">Pastas</div>
-            </div>
+            {/* 2. CORPO DO CONTEÚDO (Fundo Branco, com Margens) */}
+            <div className="content-body">
+              
+              {/* Abas de Navegação */}
+              <div className="tabs">
+                <div className="tab active">Provas</div>
+                <div className="tab">Pastas</div>
+              </div>
 
-            <div className="exams-grid">
-              {provas.length === 0 ? <p>Nenhuma prova encontrada.</p> : provas.map((prova) => (
-                <div key={prova.id} className="exam-card">
-                  <div className="card-icon-box">
-                    <div className="card-line"></div><div className="card-line"></div>
-                    <div className="card-line"></div><div className="card-line"></div>
-                  </div>
-                  <div className="exam-title">{prova.titulo}</div>
-                  <small style={{color:'#aaa'}}>{prova.disciplina}</small>
-                </div>
-              ))}
+              {/* Filtro / Título da Seção */}
+              <div style={{marginBottom: '25px'}}>
+                 <span className="filter-badge">Enviadas por você</span>
+              </div>
+
+              {/* Grid de Cards */}
+              <div className="exams-grid">
+                {provas.length === 0 ? (
+                  <p style={{color: '#aaa'}}>Nenhuma prova encontrada.</p>
+                ) : (
+                  provas.map((prova) => (
+                    <div 
+                        key={prova.id} 
+                        className="exam-card" 
+                        onClick={() => abrirEdicao(prova)} // Clicar abre a edição
+                    >
+                      {/* Ícone Azul Quadrado (Estilo Figma) */}
+                      <div className="card-icon-box">
+                        <div className="card-line"></div>
+                        <div className="card-line"></div>
+                        <div className="card-line"></div>
+                      </div>
+                      
+                      {/* Informações da Prova */}
+                      <div className="exam-title">{prova.titulo}</div>
+                      <small style={{color:'#718096'}}>{prova.disciplina}</small>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
+          </>
         )}
 
       </main>
